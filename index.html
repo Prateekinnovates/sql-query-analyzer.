@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SQL Query Explainer & Optimizer</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --surface-color: #1e293b;
+            --border-color: #334155;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --primary: #3b82f6;
+            --blue: #3b82f6;
+            --blue-bg: rgba(59, 130, 246, 0.1);
+            --amber: #f59e0b;
+            --amber-bg: rgba(245, 158, 11, 0.1);
+            --green: #10b981;
+            --green-bg: rgba(16, 185, 129, 0.1);
+            --radius: 12px;
+            --font-sans: 'Inter', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: var(--font-sans);
+            line-height: 1.6;
+            min-height: 100vh;
+            padding: 2rem;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 600;
+            background: linear-gradient(135deg, #60a5fa, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+
+        p.subtitle {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+        }
+
+        .input-section {
+            background: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            position: relative;
+        }
+
+        textarea {
+            width: 100%;
+            height: 150px;
+            background: rgba(0,0,0,0.2);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-main);
+            font-family: var(--font-mono);
+            font-size: 0.95rem;
+            padding: 1rem;
+            resize: vertical;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        textarea:focus {
+            border-color: var(--primary);
+        }
+
+        .buttons {
+            display: flex;
+            gap: 1rem;
+            margin-top: 1rem;
+            justify-content: flex-end;
+        }
+
+        button {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 8px;
+            font-family: var(--font-sans);
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #2563eb;
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--text-muted);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255,255,255,0.05);
+            color: var(--text-main);
+        }
+
+        .results {
+            display: none;
+            flex-direction: column;
+            gap: 1.5rem;
+            opacity: 0;
+            transform: translateY(20px);
+            animation: fadeUp 0.5s forwards;
+        }
+
+        @keyframes fadeUp {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .card {
+            background: var(--surface-color);
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            border-left: 4px solid transparent;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            position: relative;
+        }
+
+        .card h2 {
+            font-size: 1.25rem;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .card-blue {
+            border-left-color: var(--blue);
+            background: linear-gradient(90deg, var(--blue-bg) 0%, var(--surface-color) 100%);
+        }
+        .card-blue h2 { color: var(--blue); }
+
+        .card-amber {
+            border-left-color: var(--amber);
+            background: linear-gradient(90deg, var(--amber-bg) 0%, var(--surface-color) 100%);
+        }
+        .card-amber h2 { color: var(--amber); }
+
+        .card-green {
+            border-left-color: var(--green);
+            background: linear-gradient(90deg, var(--green-bg) 0%, var(--surface-color) 100%);
+        }
+        .card-green h2 { color: var(--green); }
+
+        ul {
+            list-style-position: inside;
+            color: var(--text-muted);
+        }
+        
+        ol {
+            list-style-position: inside;
+            color: var(--text-muted);
+        }
+        
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .optimized-code {
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+            padding: 1rem;
+            font-family: var(--font-mono);
+            font-size: 0.95rem;
+            color: #a7f3d0;
+            white-space: pre-wrap;
+            word-break: break-all;
+            margin-top: 0.5rem;
+        }
+
+        .btn-copy {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255,255,255,0.1);
+            border: none;
+            border-radius: 6px;
+            color: var(--text-main);
+            padding: 0.4rem 0.8rem;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn-copy:hover {
+            background: rgba(255,255,255,0.2);
+        }
+
+        @media (max-width: 600px) {
+            body { padding: 1rem; }
+            .buttons { flex-direction: column; }
+            button { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>SQL Query Explainer & Optimizer</h1>
+        <p class="subtitle">Rule-based analysis. Runs 100% locally.</p>
+    </header>
+
+    <div class="input-section">
+        <textarea id="sqlInput" placeholder="Paste your SQL query here...&#10;e.g., SELECT * FROM users JOIN orders ON users.id = orders.user_id WHERE users.status = 'active'"></textarea>
+        <div class="buttons">
+            <button class="btn-secondary" onclick="clearAll()">Clear</button>
+            <button class="btn-primary" onclick="analyzeQuery()">Analyze Query</button>
+        </div>
+    </div>
+
+    <div id="resultsArea" class="results">
+        <!-- Explanation Card -->
+        <div class="card card-blue">
+            <h2>
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                What this query does
+            </h2>
+            <ol id="explanationList"></ol>
+        </div>
+
+        <!-- Issues Card -->
+        <div class="card card-amber">
+            <h2>
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                Performance Issues
+            </h2>
+            <ul id="issuesList"></ul>
+        </div>
+
+        <!-- Optimized Card -->
+        <div class="card card-green">
+            <button class="btn-copy" onclick="copyToClipboard(this)">Copy SQL</button>
+            <h2>
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                Optimized Query
+            </h2>
+            <div class="optimized-code" id="optimizedCode"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function clearAll() {
+        document.getElementById('sqlInput').value = '';
+        document.getElementById('resultsArea').style.display = 'none';
+        
+        // Reset animations
+        const results = document.getElementById('resultsArea');
+        results.style.animation = 'none';
+        results.offsetHeight; // trigger reflow
+        results.style.animation = null; 
+    }
+
+    function analyzeQuery() {
+        const rawQuery = document.getElementById('sqlInput').value.trim();
+        if (!rawQuery) return;
+
+        // Reset lists
+        const explanationList = document.getElementById('explanationList');
+        const issuesList = document.getElementById('issuesList');
+        explanationList.innerHTML = '';
+        issuesList.innerHTML = '';
+        
+        const explanations = [];
+        const issues = [];
+        let optimizedQuery = rawQuery;
+        
+        // Normalize for checks
+        const upperQ = rawQuery.replace(/\s+/g, ' ').toUpperCase();
+        
+        // --- 1. Explanation Rules ---
+        
+        if (upperQ.includes("SELECT *")) {
+            explanations.push("Selects all columns from the table");
+        } else {
+            const selectMatch = rawQuery.match(/SELECT\s+(.*?)\s+FROM/mi);
+            if (selectMatch) {
+                explanations.push(`Selects specific columns: <strong>${selectMatch[1].trim()}</strong>`);
+            }
+        }
+
+        const fromMatch = rawQuery.match(/FROM\s+([a-zA-Z0-9_\.]+)/mi);
+        if (fromMatch) {
+            explanations.push(`Reads data from table: <strong>${fromMatch[1]}</strong>`);
+        }
+
+        const joinRegex = /JOIN\s+([a-zA-Z0-9_\.]+)\s+ON\s+(.*?)(?=\s+(?:WHERE|GROUP|ORDER|LIMIT|HAVING|(?:LEFT|RIGHT|INNER|OUTER)?\s*JOIN)|$)/gmi;
+        let joinMatch;
+        let joinCount = 0;
+        while ((joinMatch = joinRegex.exec(rawQuery)) !== null) {
+            explanations.push(`Joins with <strong>${joinMatch[1]}</strong> on <code>${joinMatch[2]}</code>`);
+            joinCount++;
+        }
+
+        const whereMatch = rawQuery.match(/WHERE\s+(.*?)(?=\s+(?:GROUP|ORDER|LIMIT|HAVING)|$)/mi);
+        if (whereMatch) {
+            explanations.push(`Filters rows where <code>${whereMatch[1].trim()}</code>`);
+        }
+
+        const groupMatch = rawQuery.match(/GROUP BY\s+(.*?)(?=\s+(?:ORDER|LIMIT|HAVING)|$)/mi);
+        if (groupMatch) {
+            explanations.push(`Groups results by <strong>${groupMatch[1].trim()}</strong>`);
+        }
+        
+        const havingMatch = rawQuery.match(/HAVING\s+(.*?)(?=\s+(?:ORDER|LIMIT)|$)/mi);
+        if (havingMatch) {
+            explanations.push(`Filters grouped results where <code>${havingMatch[1].trim()}</code>`);
+        }
+
+        const orderMatch = rawQuery.match(/ORDER BY\s+(.*?)(?=\s+(?:LIMIT)|$)/mi);
+        if (orderMatch) {
+            explanations.push(`Sorts results by <strong>${orderMatch[1].trim()}</strong>`);
+        }
+
+        const limitMatch = rawQuery.match(/LIMIT\s+(\d+)/mi);
+        if (limitMatch) {
+            explanations.push(`Returns only the first <strong>${limitMatch[1]}</strong> rows`);
+        }
+
+        // Subquery detection
+        if ((upperQ.match(/SELECT/g) || []).length > 1) {
+            explanations.push("Uses a subquery to fetch additional or filtered data");
+        }
+
+
+        // --- 2. Performance Issue Rules & 3. Optimization Rules ---
+        
+        let optimizationsHead = [];
+
+        // SELECT *
+        if (upperQ.includes("SELECT *")) {
+            issues.push("Avoid `SELECT *` — fetch only needed columns");
+            optimizedQuery = optimizedQuery.replace(/SELECT\s+\*/gi, "SELECT [columns]");
+        }
+
+        // LIKE '%...'
+        if (/LIKE\s+'%[^']+'/i.test(rawQuery)) {
+            issues.push("Leading wildcard LIKE prevents index use — consider full-text search");
+        }
+
+        // No WHERE on JOIN
+        if (joinCount > 0 && !whereMatch) {
+            issues.push("Missing WHERE clause — may cause full table scan over joined data");
+        }
+
+        // Select inside Select (Correlated / subquery)
+        if (upperQ.match(/SELECT\s+(?:.*?,\s*)?\(\s*SELECT/)) {
+            issues.push("Correlated subquery detected — consider a JOIN instead for better performance");
+        }
+
+        // OR in WHERE
+        if (whereMatch && /\bOR\b/i.test(whereMatch[1])) {
+            issues.push("OR conditions can block index usage — consider UNION");
+        }
+
+        // NOT IN with subquery
+        if (upperQ.match(/NOT\s+IN\s*\(\s*SELECT/)) {
+            issues.push("NOT IN with subquery is slow — use LEFT JOIN ... WHERE NULL");
+            // Naive rewrite attempt target
+            optimizedQuery = "-- Note: Replace NOT IN (subquery) with LEFT JOIN pattern\n" + optimizedQuery;
+        }
+
+        // ORDER BY on non-indexed
+        if (orderMatch) {
+            issues.push(`ORDER BY may be slow without an index on that column`);
+            optimizationsHead.push(`-- Add index on ${orderMatch[1].trim()}`);
+        }
+
+        // DISTINCT
+        if (upperQ.includes("DISTINCT")) {
+            issues.push("DISTINCT can be expensive — check if duplicates can be avoided upstream");
+        }
+
+        // Multiple JOINs
+        if (joinCount >= 3) {
+            issues.push("Multiple JOINs detected (3+) — verify covering indexes on all join columns");
+            optimizationsHead.push(`-- Verify covering indexes for all joined tables`);
+        }
+
+        // No LIMIT
+        if (!limitMatch) {
+            issues.push("No LIMIT clause — could return large result sets causing memory or network overhead");
+            if(optimizedQuery.trim().endsWith(";")) {
+                optimizedQuery = optimizedQuery.trim().slice(0, -1) + "\nLIMIT 1000;";
+            } else {
+                optimizedQuery = optimizedQuery.trim() + "\nLIMIT 1000;";
+            }
+        }
+        
+        // Append optimizations to head
+        if (optimizationsHead.length > 0) {
+            optimizedQuery = optimizationsHead.join('\n') + "\n\n" + optimizedQuery;
+        }
+        
+        // Suggest covering index default
+        if (whereMatch && !orderMatch) {
+            let cols = whereMatch[1].match(/[a-zA-Z_0-9\.]+/g);
+            if (cols) {
+                let firstCol = cols[0];
+                if (!optimizationsHead.join('').includes(firstCol)) {
+                    optimizedQuery = `-- Consider a covering index on ${firstCol}\n` + optimizedQuery;
+                }
+            }
+        }
+
+
+        // --- UI Updates ---
+        
+        if (explanations.length === 0) explanations.push("Could not parse specific SQL clauses. Ensure syntax is valid.");
+        if (issues.length === 0) issues.push("No clear performance issues detected! Looking good.");
+
+        explanations.forEach(text => {
+            const li = document.createElement('li');
+            li.innerHTML = text;
+            explanationList.appendChild(li);
+        });
+
+        issues.forEach(text => {
+            const li = document.createElement('li');
+            li.innerHTML = text;
+            issuesList.appendChild(li);
+        });
+
+        document.getElementById('optimizedCode').innerText = optimizedQuery;
+        
+        const resultsArea = document.getElementById('resultsArea');
+        resultsArea.style.display = 'flex';
+        
+        // Re-trigger animation
+        resultsArea.style.animation = 'none';
+        resultsArea.offsetHeight; // force reflow
+        resultsArea.style.animation = 'fadeUp 0.5s forwards';
+    }
+
+    function copyToClipboard(btn) {
+        const text = document.getElementById('optimizedCode').innerText;
+        navigator.clipboard.writeText(text).then(() => {
+            const orig = btn.innerText;
+            btn.innerText = 'Copied!';
+            setTimeout(() => { btn.innerText = orig; }, 2000);
+        });
+    }
+</script>
+</body>
+</html>
